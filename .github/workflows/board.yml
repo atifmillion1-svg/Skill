@@ -1,0 +1,33 @@
+name: Red Door storyboard
+on: workflow_dispatch
+jobs:
+  board:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Set up studio
+        run: |
+          unzip -q red-door-bundle.zip
+          unzip -q red-door-board.zip -d board
+          cp -r red-door-studio/skill/template studio
+          cp -r red-door-studio/projects/red-door studio/projects/
+          cd studio
+          npm install
+          npm rebuild esbuild
+          pip install -r requirements.txt
+      - name: Storyboard
+        run: bash board/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: red-door-storyboard
+          path: |
+            studio/out/storyboard.jpg
+            studio/projects/red-door/beats.md
