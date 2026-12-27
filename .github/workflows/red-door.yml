@@ -1,0 +1,51 @@
+name: Red Door sheets
+on: workflow_dispatch
+jobs:
+  sheets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Set up studio
+        run: |
+          unzip -q red-door-bundle.zip
+          cp -r red-door-studio/skill/template studio
+          cp -r red-door-studio/projects/red-door studio/projects/
+          cd studio
+          npm install
+          npm rebuild esbuild
+          pip install -r requirements.txt
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Time the words
+        working-directory: studio
+        run: |
+          P=projects/red-door
+          ffmpeg -i $P/audio/eng_2.mp3 $P/audio/narration.wav
+          python scripts/align.py $P/audio/narration.wav $P/script.txt $P/words.json
+          python scripts/voice_check.py $P/audio/narration.wav $P/words.json | tee $P/voice_report.txt
+      - name: Character sheets
+        working-directory: studio
+        run: |
+          P=projects/red-door
+          cp $P/cast.json full_cast.json
+          for part in 1 2; do
+            python -c "import json; c=list(json.load(open('full_cast.json')).items()); p=c[:4] if $part==1 else c[4:]; json.dump(dict(p), open('$P/cast.json','w'))"
+            for kind in cast:CastSheet faces:FaceSheet; do
+              npx tsx scripts/sheet-props.ts $P sheet.${kind%:*}
+              npx remotion still src/index.ts ${kind#*:} out/${kind%:*}_$part.png --props=$P/sheet.json --gl=swangle --timeout=180000
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: red-door-results
+          path: |
+            studio/out/*.png
+            studio/projects/red-door/words.json
+            studio/projects/red-door/voice_report.txt
