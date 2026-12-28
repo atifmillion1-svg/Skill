@@ -1,0 +1,31 @@
+name: Studio
+on: workflow_dispatch
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Set up studio
+        run: |
+          unzip -q red-door-bundle.zip
+          cp -r red-door-studio/skill/template studio
+          unzip -q "$(ls job-*.zip | sort -V | tail -1)" -d job
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          cd studio
+          npm install
+          npm rebuild esbuild
+          pip install -r requirements.txt
+      - name: Run job
+        run: bash job/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results
+          path: studio/out/
